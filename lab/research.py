@@ -65,6 +65,14 @@ def balance(sym):
         return {}
 
 
+def _plain(t):
+    """A name without case, punctuation, "The", "&"/"and" or the Limited/Ltd at its end, for comparing two names."""
+    t = re.sub(r"\(.*?\)", " ", t.lower()).replace("&", " and ")
+    t = re.sub(r"^\s*the\s+", "", t.strip())
+    t = re.sub(r"\b(limited|ltd\.?)\s*$", "", t.strip())
+    return re.sub(r"[^a-z0-9]+", "", t)
+
+
 def wiki(name):
     """Two or three sentences about the company from Wikipedia."""
     if not name:
@@ -73,14 +81,13 @@ def wiki(name):
     try:
         s = M.get_json("https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=3&srsearch=" +
                        urllib.parse.quote(f'{short} company India'), 15)
+        want = _plain(short)
         for hit in s.get("query", {}).get("search", []):
             title = hit["title"]
-            words = [w for w in re.findall(r"[a-z]+", short.lower()) if len(w) > 2][:3]
-            if not any(w in title.lower() for w in words):
-                continue
             p = M.get_json("https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_")), 15)
             ext = p.get("extract") or ""
-            if ext:
+            # only the company's own page: HDFC Bank must never show the page of HDFC Life
+            if ext and want and (_plain(title) == want or _plain(ext).startswith(want)):
                 sent = re.split(r"(?<=[.!?])\s+", ext)
                 return {"text": " ".join(sent[:3]), "url": (p.get("content_urls") or {}).get("desktop", {}).get("page"), "title": title}
     except Exception:
