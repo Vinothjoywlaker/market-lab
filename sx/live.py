@@ -83,7 +83,7 @@ def price(sym):
     """Best live price for a stock: Yahoo (seconds old) if it is being watched, else NSE (a minute)."""
     st = S["stocks"].get(sym) or {}
     try:
-        from lab import angel as AN
+        from lab import prices as AN
         k = AN.HUB.get(sym) if AN.STATUS.get("state") == "live" else None
         if k and k.get("ltp"):
             prev = k.get("prev") or st.get("prev")
@@ -101,7 +101,7 @@ def index_value(name):
     """An index's level and move, Yahoo-fresh when Yahoo carries it."""
     ix = dict(S["indices"].get(name) or {})
     try:
-        from lab import angel as AN
+        from lab import prices as AN
         key = {"NIFTY 50": "NIFTY", "NIFTY BANK": "BANKNIFTY", "NIFTY FINANCIAL SERVICES": "FINNIFTY", "NIFTY MIDCAP SELECT": "MIDCPNIFTY"}.get(name)
         k = AN.HUB.get(key) if key and AN.STATUS.get("state") == "live" else None
         if k and k.get("ltp") and k.get("prev"):
