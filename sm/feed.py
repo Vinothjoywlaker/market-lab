@@ -125,6 +125,35 @@ def load_daily(symbols, log=print):
     return out
 
 
+VOL = {}          # tile stocks only: {sym: {epoch seconds: volume}} of today's 5-minute bars (spark has no volume)
+
+
+def vol5(sym):
+    d = M.get_json(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym + '.NS')}?interval=5m&range=1d", 8)["chart"]["result"][0]
+    v = d["indicators"]["quote"][0].get("volume") or []
+    return {int(t): float(x or 0) for t, x in zip(d.get("timestamp") or [], v)}
+
+
+def vol_loop(log=print):
+    """Refresh 5-minute volume for the 40 stocks shown in the tiles, gently (one request every 0.25 s)."""
+    while True:
+        top = []
+        try:
+            with LOCK:
+                top = [r["sym"] for r in STATE["stocks"].values() if r.get("rank", 99) <= 20]
+            for sym in top:
+                if time.time() < STATE["slow_until"]:
+                    break
+                try:
+                    VOL[sym] = vol5(sym)
+                except Exception:
+                    pass
+                time.sleep(0.25)
+        except Exception as e:
+            log(f"volume: {e}")
+        time.sleep(10 if not top else 90 if M.is_open() else 900)
+
+
 def bars5(closes, open_px=None):
     if closes is None or len(closes) == 0:
         return None
@@ -159,10 +188,10 @@ def _read(df, daily=None):
                    for e in r["chart"]["events"] if e["time"] >= int(df.index[0].timestamp())]}
 
 
-def _angel_closes(sym, yahoo):
-    """Prefer Angel One's live 1-minute closes; Yahoo fills only the minutes before the live feed started."""
+def _broker_closes(sym, yahoo):
+    """Prefer the broker's live 1-minute closes; Yahoo fills only the minutes before the live feed started."""
     try:
-        from lab import angel as AN
+        from lab import prices as AN
         m = AN.minute_closes(sym)
     except Exception:
         return yahoo, False
@@ -186,18 +215,20 @@ def cycle(stocks_too, structure):
             g, nse, dly = GOT.get(s + ".NS"), meta[s], STATE["daily"].get(s)
             ltp = (g or {}).get("ltp") or nse.get("ltp")
             prev = nse.get("prev") or (g or {}).get("prev")
-            cl, ang = _angel_closes(s, g["closes"] if g else None)
+            cl, rt = _broker_closes(s, g["closes"] if g else None)
             opn = nse.get("open") or (float(cl.iloc[0]) if cl is not None and len(cl) else None)
             if not (ltp and prev and opn):
                 continue
             fo = (ltp / opn - 1) * 100
             ind = STATE["industry"].get(s, "")
-            row = {"src": "angel" if ang else "yahoo", "sym": s, "name": nse["name"], "sector": sector_of(s, ind), "ltp": round(ltp, 2), "pct": round((ltp / prev - 1) * 100, 2),
+            row = {"src": "broker" if rt else "yahoo", "sym": s, "name": nse["name"], "sector": sector_of(s, ind), "ltp": round(ltp, 2), "pct": round((ltp / prev - 1) * 100, 2),
                    "from_open": round(fo, 2), "disp": round(fo / ((dly or {}).get("range") or 2.0), 2), "path": path(cl, opn),
                    "value_cr": nse.get("value_cr"), "ffmc": nse.get("ffmc", 0)}
             b = bars5(cl, opn)
             if b is not None:
                 row["bars"] = [[round(float(x), 2) for x in r] for r in b[["open", "high", "low", "close"]].values]
+                if s in VOL:
+                    row["vol"] = [VOL[s].get(int(t.timestamp()), 0) for t in b.index]
             if dly:
                 row["pdh"], row["pdl"] = round(dly["pdh"], 2), round(dly["pdl"], 2)
                 row["liq"] = [k for k, hit in (("PDH", (nse.get("high") or 0) > dly["pdh"]), ("PDL", 0 < (nse.get("low") or 1e12) < dly["pdl"])) if hit]
@@ -224,7 +255,7 @@ def cycle(stocks_too, structure):
         g = GOT.get(y)
         if not g or not g["ltp"]:
             continue
-        cl, _ = _angel_closes(k, g["closes"])
+        cl, _ = _broker_closes(k, g["closes"])
         base = float(cl.iloc[0]) if len(cl) else g["ltp"]
         b = bars5(cl, base)
         old = STATE["indices"].get(k, {})
@@ -256,10 +287,10 @@ def next_expiry(key):
 
 
 def _live(rows, idx):
-    """Overlay Angel One's live ticks (when the feed is on) on the last computed rows: price, change,
+    """Overlay the broker's live ticks (when the feed is on) on the last computed rows: price, change,
     move since the open and displacement are re-derived from the tick; ranks are re-sorted."""
     try:
-        from lab import angel as AN
+        from lab import prices as AN
     except Exception:
         return rows, idx
     if AN.STATUS.get("state") != "live" or not AN.HUB:
@@ -309,7 +340,7 @@ def snapshot(paths=True):
 def quote(sym):
     """Fresh last price of one symbol (for the pop-up chart's live candle): the live tick when the feed is on."""
     try:
-        from lab import angel as AN
+        from lab import prices as AN
         k = AN.HUB.get(sym) if AN.STATUS.get("state") == "live" else None
         if k and k.get("ltp"):
             return {"ltp": k["ltp"], "time": int(time.time()), "prev": k.get("prev"), "live": True}
@@ -343,6 +374,7 @@ def chart(sym, tf="5m"):
 
 def run(log=print):
     last = {"day": None, "nse": 0, "stocks": 0, "struct": 0}
+    threading.Thread(target=vol_loop, args=(log,), daemon=True).start()
     while True:
         try:
             today = M.now_ist().date()
