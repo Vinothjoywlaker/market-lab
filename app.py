@@ -3,6 +3,7 @@ Sector Map (sectors, the stocks inside, one stock up close) below, on one page.
 Run ./run.sh, then open http://localhost:8810.
 
 Two data engines run side by side: sm/ (the Smart Money tape) and sx/ (the Sector Map)."""
+import html
 import json
 import os
 import threading
@@ -26,7 +27,7 @@ from lab import live as LV
 from lab import swing_live as SW
 from lab import research as RS
 from lab.strategies import STRATEGIES
-from lab import angel as AN
+from lab import prices as AN
 
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("MARKETLAB_PORT", "8810"))
@@ -379,6 +380,11 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def end_headers(self):
+        if not self.path.startswith("/api/"):          # pages always fresh: a change shows on the next reload
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def send_json(self, obj, code=200):
         body = json.dumps(obj, default=str).encode()
         self.send_response(code)
@@ -415,6 +421,30 @@ class Handler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError):
             return
 
+    def broker_callback(self, bid, q):
+        if (self.headers.get("Host") or "").split(":")[0] not in ("localhost", "127.0.0.1"):
+            return self.send_json({"error": "forbidden"}, 403)
+        try:
+            ok, text = True, f"{AN.finish_login(bid, q)} is connected. Live prices start in a few seconds."
+        except ValueError as e:
+            ok, text = False, str(e)
+        except Exception as e:
+            ok, text = False, f"Something went wrong ({type(e).__name__}). Go back to Market Lab and press Log in again."
+        color, head = ("#4ade80", "You are logged in") if ok else ("#f87171", "The login did not finish")
+        back = 'setTimeout(function () { window.close(); location.href = "/"; }, 1800);' if ok else ""
+        body = ("""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Market Lab</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#e5e7eb;font:16px/1.6 Inter,system-ui,sans-serif">
+<div style="max-width:520px;padding:32px;text-align:center"><h1 style="font-size:22px;color:COLOR">HEAD</h1>
+<p>TEXT</p><p><a href="/" style="color:#93c5fd">Open Market Lab</a></p></div>
+<script>history.replaceState(null, "", "/");BACK</script></body></html>""").replace("COLOR", color).replace("HEAD", head).replace("BACK", back).replace("TEXT", html.escape(text)).encode()
+        self.send_response(200 if ok else 400)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _local(self):
         """Settings may be changed only by a page served from this computer (stops other websites from
         posting to it through your browser)."""
@@ -432,13 +462,19 @@ class Handler(SimpleHTTPRequestHandler):
             n = min(int(self.headers.get("Content-Length") or 0), 10000)
             body = json.loads(self.rfile.read(n) or b"{}") if n else {}
             if u.path == "/api/rt/keys":
-                AN.save_keys(body)
+                url = AN.save_keys(body)                  # daily brokers: the address of their login page
+                return self.send_json({"ok": True, "login_url": url, **AN.public_status()})
+            if u.path == "/api/rt/login":                 # daily brokers: start today's login
+                return self.send_json({"ok": True, "login_url": AN.login_url(body.get("broker"))})
+            if u.path == "/api/rt/code":                  # ... and finish it by hand, with the address the browser ended on
+                pasted = str(body.get("url") or "").strip()
+                AN.finish_login(body.get("broker"), {k: v[0] for k, v in parse_qs(urlparse(pasted).query or pasted).items()})
                 return self.send_json({"ok": True, **AN.public_status()})
             if u.path == "/api/rt/mode":
                 AN.set_mode(body.get("mode"))
                 return self.send_json({"ok": True, **AN.public_status()})
             if u.path == "/api/rt/forget":
-                AN.forget_keys()
+                AN.forget_keys(body.get("broker"))
                 return self.send_json({"ok": True, **AN.public_status()})
         except ValueError as e:
             return self.send_json({"ok": False, "error": str(e)}, 400)
@@ -462,7 +498,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"dates": RP.dates()})
             if u.path == "/api/sm/replay":
                 return self.send_json(RP.frame(q.get("date", ""), int(q.get("m", "375"))))
-            # Live prices: the chosen source and the real-time stream (Angel One mode)
+            # A broker's login page sends the browser back here with a one-time code
+            if u.path.startswith("/broker/") and u.path.endswith("/callback"):
+                return self.broker_callback(u.path.split("/")[2], q)
+            # Live prices: the chosen source, the list of brokers and the real-time stream
+            if u.path == "/api/rt/brokers":
+                return self.send_json({"brokers": AN.cards()})
             if u.path == "/api/rt/status":
                 return self.send_json(AN.public_status())
             if u.path == "/api/rt/stream":
@@ -527,7 +568,7 @@ def boot():
         syms = {p.stem for p in (M.DATA / "bars" / "1d").glob("*.pkl")} | set(U.U.get("list") or {}) | set(F.STATE.get("meta") or {})
         return sorted(s for s in syms if s not in AN.INDEX_TOKENS and s != "INDIAVIX" and not s.startswith("NIFTY"))[:990]
     threading.Thread(target=AN.run, args=(live_symbols,), kwargs={"log": log}, daemon=True).start()
-    log("live prices: " + ("your Angel One account (real-time)" if AN.enabled() else "free public data (change it with the Live prices button)"))
+    log("live prices: " + ("your own broker API" if AN.enabled() else "free public data (change it with the Live prices button)"))
 
 
     def slow():
