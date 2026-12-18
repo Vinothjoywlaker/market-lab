@@ -234,15 +234,25 @@ button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
 #sm *,#sm *::before,#sm *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
 #sm .tile,#sm .tile.big,#sm .tile.hl,#sm .tr.live,#sm .st.forming,#sm .dot,#sm .rp,#sm .rp-sw{animation:none!important}
 #sm .tile.flash-up,#sm .flash-up{animation:blinkup .9s ease-out!important}#sm .tile.flash-down,#sm .flash-down{animation:blinkdn .9s ease-out!important}
-@keyframes blinkup{0%,35%{background-color:rgba(var(--upR),.45);box-shadow:inset 0 0 0 2px var(--up)}}@keyframes blinkdn{0%,35%{background-color:rgba(var(--downR),.45);box-shadow:inset 0 0 0 2px var(--down)}}
-#sm .tile.big canvas{left:0;width:100%;top:44%;height:calc(56% - 17px);bottom:auto}
-#sm .tile.big .vbx{top:3px;left:42%}
-#sm .tile.big .px{top:30px!important}
+@keyframes blinkup{0%,40%{border-color:var(--up);box-shadow:0 0 0 1px var(--up)}}@keyframes blinkdn{0%,40%{border-color:var(--down);box-shadow:0 0 0 1px var(--down)}}          /* only the thin border blinks */
+/* big tiles as in the reference: name, stars, ladder on the right, then one line each for structure, OB, FVG, liquidity */
+#sm .tile.big .stars{display:inline}
+#sm .tile.big canvas{left:46%;width:54%;top:0;height:58%}
+#sm .tile.big .det{grid-template-columns:1fr;row-gap:0;font-size:9px;padding:3px 7px 4px;line-height:1.45}
 #sm .tile::after,#sm.dark #stage::before{display:none!important}
 #sm .tile,#sm .chip,#sm .icard{transition:none!important;box-shadow:none!important}
 #sm .tile.hl{transform:none;box-shadow:0 0 0 1.5px rgb(var(--gl))!important}
 #sm .chip.on{transform:none;box-shadow:0 0 0 1px var(--blue)!important}
 #sm .chip:hover{transform:none}
+/* sector column: the sector under the mouse stands out */
+#sm .chip{position:relative}
+#sm .chip:hover,#sm .chip.on{background:rgba(59,91,219,.22)!important;border-color:var(--blue)!important;box-shadow:inset 3px 0 0 var(--blue)!important}
+#sm .chip:hover .h,#sm .chip.on .h{color:var(--ink)!important;font-weight:800}
+#sm.dark .chip:hover,#sm.dark .chip.on{background:rgba(91,140,255,.38)!important}
+#sm .chip:hover .h,#sm .chip.on .h{color:#fff!important}
+#sm:not(.dark) .chip:hover .h,#sm:not(.dark) .chip.on .h{color:var(--ink)!important}
+#sm .chip.dim{opacity:.35!important}
+#sm .chip:hover::after{content:"◂";position:absolute;right:-9px;top:2px;font-size:10px;color:var(--blue)}
 #sm .chip .seg i{box-shadow:none!important}
 #sm .tile{background:rgba(var(--gl),.07)}#sm.dark .tile{background:rgba(var(--gl),.07)}
 #sm .chip{background:#fff}#sm.dark .chip{background:#0c0f15}
@@ -257,6 +267,15 @@ button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
 #seclist .sm{color:var(--muted);font-size:9.5px;margin:2px 0 4px}
 #seclist .sr{display:flex;justify-content:space-between;padding:2px 3px;border-radius:3px;cursor:pointer;font-family:"JetBrains Mono",monospace}
 #seclist .sr:hover{background:rgba(127,127,127,.15)}
+
+#side{position:absolute;display:none;overflow:hidden;font-size:9.5px;box-sizing:border-box}
+#side .sd-h{font-size:8.5px;letter-spacing:.8px;color:var(--muted);font-weight:700;margin:0 0 2px 2px}
+#side .sd-r{display:flex;align-items:center;gap:4px;height:17px;padding:0 4px;border:1px solid var(--line);border-radius:4px;margin-bottom:1px;cursor:pointer;font-family:"JetBrains Mono",monospace;white-space:nowrap;overflow:hidden}
+#side .sd-r.ix{height:18px;justify-content:space-between}
+#side .sd-r span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis}
+#side .sd-r.ev{border-color:transparent}#side .sd-r .t{flex:none!important;color:var(--muted)}#side .sd-r .n{flex:1;overflow:hidden;text-overflow:ellipsis}
+#side .sd-r b{font-size:8.5px}
+#side .sd-r:hover{background:rgba(91,140,255,.2);border-color:var(--blue)}
 </style>
 </head>
 <body>
@@ -282,6 +301,7 @@ button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
     <div class="counts" id="counts"><div class="up">▲ BULLISH</div><div class="n up" id="nb">–</div><div class="down">▼ BEARISH</div><div class="n down" id="nr">–</div></div>
     <div id="chips"></div>
     <div id="seclist"></div>
+    <div id="side"></div>
     <div id="tiles"><div class="half" id="hbull"></div><div class="half" id="hbear"></div></div>
   </div>
   <div class="cards" id="cards"></div>
@@ -342,7 +362,26 @@ function ladder(cv, bars, opt = {}) {
   const vH = vol ? Math.round(Hh * (opt.big ? .34 : .3)) : 0, pH = Hh - vH;      // bottom strip: volume
   const Y = v => pH - 3 - (v - (lo - pad)) / ((hi + pad) - (lo - pad)) * (pH - 6);
   const n = bars.length, w = W / n, step = opt.step || 3, base = bars[0][0];
-  bars.forEach((b, i) => {
+  if (opt.candles) {
+    // 5-minute candles: wick high-low, body open-close (18 Dec: replaces the dashed columns in the tiles)
+    const bw = Math.max(1, Math.min(w * .7, 7));
+    bars.forEach((b, i) => {
+      const [o, h, l, c] = b, cx = i * w + w / 2, up = c >= o;
+      x.fillStyle = x.strokeStyle = up ? C.up : C.down; x.lineWidth = 1;
+      x.beginPath(); x.moveTo(Math.round(cx) + .5, Y(h)); x.lineTo(Math.round(cx) + .5, Y(l)); x.stroke();
+      const y1 = Y(Math.max(o, c)), y2 = Y(Math.min(o, c));
+      x.fillRect(cx - bw / 2, y1, bw, Math.max(1, y2 - y1));
+    });
+    // VWAP: average price weighted by volume since the first bar shown
+    if (opt.vwap) {
+      const pts = [];
+      bars.forEach((b, i) => { const v = opt.vwap && opt.vwap[i]; if (v) pts.push([i * w + w / 2, Y(v)]); });
+      if (pts.length > 1) {
+        x.strokeStyle = "#f5b94a"; x.lineWidth = 1.3; x.beginPath(); pts.forEach((p, k) => k ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke();
+        if (opt.big) { x.font = "700 8.5px JetBrains Mono"; x.fillStyle = "#f5b94a"; x.fillText("VWAP", 2, Math.max(9, Math.min(pH - 3, pts.at(-1)[1] - 3))); }
+      }
+    }
+  } else bars.forEach((b, i) => {
     const up = b[3] >= base, top = Y(b[3]);
     x.fillStyle = up ? (b[3] >= b[0] ? C.up : "#5cbf86") : (b[3] < b[0] ? C.down : "#e88a9a");
     for (let y = pH - 2; y > top; y -= step) x.fillRect(i * w + .5, y, Math.max(1, w - 1.2), 1.1);
@@ -412,10 +451,16 @@ function tileHTML(s, big) {
   const tag = st ? `<span class="tag ${st.dir} ${st.type === "CHoCH" ? "choch" : ""}">${st.type} ${st.dir === "bull" ? "↑" : "↓"}</span>` : "";
   const vb = volSplit(s);
   const vbx = vb ? `<div class="vbx" title="Volume on rising 5-minute bars (buying) vs falling bars (selling), today"><div class="vt"><span class="up">BUY <b>${vb.b}%</b></span><span class="muted">VOL ${vb.tot}</span><span class="down">SELL <b>${vb.s}%</b></span></div><div class="vs"><i class="b" style="width:${vb.b}%"></i><i class="s" style="width:${vb.s}%"></i></div></div>` : "";
-  const det = big ? `<div class="det"><span>ST ${st ? `<b class="${st.dir === "bull" ? "up" : "down"}">${st.type} ${st.dir === "bull" ? "↑" : "↓"}</b> ${st.time}` : "–"}</span><span>LIQ ${s.liq && s.liq.length ? `<i style="color:var(--gold);font-style:normal">${s.liq.join(" + ")} swept</i>` : "not swept"}</span>${r.ob ? `<span>OB ${Math.abs(r.ob.dist_pct)}% ${r.ob.dist_pct < 0 ? "below" : "above"}</span>` : ""}${r.fvg ? `<span>FVG ${Math.abs(r.fvg.dist_pct)}% ${r.fvg.dist_pct < 0 ? "below" : "above"}</span>` : ""}</div>` : "";
+  const det = big ? `<div class="det"><span>ST ${st ? `<b class="${st.dir === "bull" ? "up" : "down"}">${st.type} ${st.dir === "bull" ? "↑" : "↓"}</b> ${st.time}` : "–"}</span>${r.ob ? `<span>OB ${Math.abs(r.ob.dist_pct)}% ${r.ob.dist_pct < 0 ? "below" : "above"}</span>` : ""}${r.fvg ? `<span>FVG ${Math.abs(r.fvg.dist_pct)}% ${r.fvg.dist_pct < 0 ? "below" : "above"}</span>` : ""}<span>LIQ ${s.liq && s.liq.length ? `<i style="color:var(--gold);font-style:normal">${s.liq.join(" + ")} swept</i>` : "not swept"}</span></div>` : "";
   return `<div class="tile ${side} ${big ? "big" : ""}" data-s="${s.sym}" data-k="t:${s.sym}" data-v="${s.ltp}">
     <canvas></canvas><div class="lab">${big ? `<span class="logo" style="color:${side === "bull" ? "var(--up)" : "var(--down)"}">${esc(s.sym[0])}</span>` : ""}<b style="display:inline">${esc(s.sym)}</b><br><span class="${s.pct >= 0 ? "up" : "down"}">${pc(s.pct)}</span>${big ? `<br><span class="stars ${side === "bull" ? "up" : "down"}">${"●".repeat(stars)}<span style="opacity:.25">${"●".repeat(5 - stars)}</span></span>` : `<br>${tag}`}</div>
-    <span class="rk ${side === "bull" ? "up" : "down"}">${String(s.rank).padStart(2, "0")}</span>${big || s.rank <= 7 ? `<span class="px" ${big ? 'style="bottom:auto;top:19px"' : ""}>${s.ltp.toLocaleString("en-IN", {minimumFractionDigits: 2})}</span>` : ""}${det}${big ? vbx : ""}</div>`;
+    <span class="rk ${side === "bull" ? "up" : "down"}">${String(s.rank).padStart(2, "0")}</span>${big || s.rank <= 7 ? `<span class="px" ${big ? 'style="bottom:auto;top:19px"' : ""}>${s.ltp.toLocaleString("en-IN", {minimumFractionDigits: 2})}</span>` : ""}${det}</div>`;
+}
+// VWAP from the first 5-minute bar of the day (needs the tile's volume), aligned with the last 36 bars drawn
+function vwapOf(s) {
+  if (!s || !s.bars || !s.vol || !s.vol.some(v => v > 0)) return null;
+  let pv = 0, vv = 0; const out = s.bars.map((b, i) => { const v = s.vol[i] || 0; pv += (b[1] + b[2] + b[3]) / 3 * v; vv += v; return vv ? pv / vv : null; });
+  return out.slice(-36);
 }
 function tiles() {
   const g = G, half = (g.B - g.T - 6) / 2;          // tiles share the chart's top and bottom edges
@@ -431,7 +476,7 @@ function tiles() {
   }
   document.querySelectorAll(".tile[data-s]").forEach(t => {
     const s = BY[t.dataset.s];
-    ladder(t.querySelector("canvas"), s && s.bars ? s.bars.slice(-36) : null, {step: t.classList.contains("big") ? 3 : 2.5, big: t.classList.contains("big"), vol: s && s.vol ? s.vol.slice(-36) : null});
+    ladder(t.querySelector("canvas"), s && s.bars ? s.bars.slice(-36) : null, {step: t.classList.contains("big") ? 3 : 2.5, big: t.classList.contains("big")});
     t.onmouseenter = e => setH({type: "stock", key: t.dataset.s}, e);
     t.onmousemove = e => tip(BY[t.dataset.s], e);
     t.onmouseleave = () => setH(null);
@@ -464,6 +509,41 @@ function chips() {
     c.onmouseenter = () => { if (!PIN) setH({type: "sector", key: c.dataset.sec}); };
     c.onmouseleave = () => { if (!PIN) setH(null); };
     c.onclick = e => { e.stopPropagation(); PIN = PIN === c.dataset.sec ? null : c.dataset.sec; setH(PIN ? {type: "sector", key: PIN} : null); secList(); };
+  });
+  side(Math.min(secs.length, room) * 21);
+}
+// "what just happened" among the 20 strongest and 20 weakest: a new structure break, or a stock that just entered the top 20
+let EVLOG = [], EVSEEN = {}, EVTOP = null, EVLAST = {};
+function noteEvents() {
+  if (!D || !D.stocks || REPLAY) return;
+  const top = D.stocks.filter(s => s.rank <= 20), now = new Date().toLocaleTimeString("en-GB", {timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit"});
+  const first = EVTOP === null, set = new Set(top.map(s => s.sym));
+  for (const s of top) {
+    const st = s.read && s.read.struct, key = st ? st.type + st.dir + st.time : "";
+    if (st && st.time && EVSEEN[s.sym] !== key) { EVSEEN[s.sym] = key; EVLOG.push({t: st.time, sym: s.sym, side: s.side, st}); }
+    if (!first && !EVTOP.has(s.sym) && Date.now() - (EVLAST[s.sym] || 0) > 15 * 60000) { EVLAST[s.sym] = Date.now(); EVLOG.push({t: now, sym: s.sym, side: s.side, st: null}); }
+  }
+  EVTOP = set;
+  EVLOG.sort((a, b) => b.t.localeCompare(a.t)); if (EVLOG.length > 60) EVLOG.length = 60;
+}
+// ---------- under the sectors: the three indices, then the latest structure breaks (as many as the screen has room for) ----------
+function side(used) {
+  const g = G, box = $("side"); if (!box || !D) return;
+  const top = g.T + used + 10, h = g.B - top;
+  if (!SHOW_SECTORS || h < 60) { box.style.display = "none"; return; }          // no room: nothing squeezed in
+  box.style.cssText = `display:block;left:0;top:${top}px;width:${g.CH}px;height:${h}px`;
+  const arrow = st => st ? `<b class="${st.dir === "bull" ? "up" : "down"}">${st.type}${st.dir === "bull" ? "↑" : "↓"}</b>` : "";
+  let html = '<div class="sd-h">INDICES</div>' + ["NIFTY", "BANKNIFTY", "SENSEX"].map(k => { const i = D.indices && D.indices[k]; if (!i) return "";
+    return `<div class="sd-r ix" data-i="${k}"><span>${k === "BANKNIFTY" ? "BANK" : k}</span><span class="${(i.pct || 0) >= 0 ? "up" : "down"}">${pc(i.pct)}</span>${arrow((i.read || {}).struct)}</div>`; }).join("");
+  const rows = Math.floor((h - 18 * 4 - 8) / 17);                 // what is left after the index block
+  if (rows >= 2) {
+    noteEvents();
+    html += '<div class="sd-h" style="margin-top:6px">ABHI KYA HUA</div>' + (EVLOG.length ? EVLOG.slice(0, rows).map(e => `<div class="sd-r ev" data-s="${esc(e.sym)}"><span class="t">${esc(e.t)}</span><span class="n ${e.side === "bull" ? "up" : "down"}">${esc(e.sym)}</span>${e.st ? arrow(e.st) : `<b class="${e.side === "bull" ? "up" : "down"}">TOP20</b>`}</div>`).join("") : '<div class="sm" style="color:var(--muted);padding:2px 4px">Nothing new yet</div>');
+  }
+  box.innerHTML = html;
+  box.querySelectorAll(".sd-r").forEach(r => {
+    r.onclick = e => { e.stopPropagation(); openChart(r.dataset.s || r.dataset.i); };
+    if (r.dataset.s) { r.onmouseenter = () => setH({type: "stock", key: r.dataset.s}); r.onmouseleave = () => setH(PIN ? {type: "sector", key: PIN} : null); }
   });
 }
 
@@ -698,7 +778,7 @@ function nearestLine(mx, my) {
   return best;
 }
 $("stage").addEventListener("mousemove", e => {
-  if (e.target.closest(".tile") || e.target.closest(".chip") || e.target.closest("#seclist")) return;
+  if (e.target.closest(".tile") || e.target.closest(".chip") || e.target.closest("#seclist") || e.target.closest("#side")) return;
   const st = $("stage").getBoundingClientRect(), mx = e.clientX - st.left, my = e.clientY - st.top, g = G; if (!g) return;
   let sym = null;
   if (my < g.beadsH && mx < g.W - 84) { let bd = 8; BEADS.forEach(b => { const d = Math.hypot(b.x - mx, b.y - my); if (d < bd) { bd = d; sym = b.s.sym; } }); }
@@ -707,7 +787,7 @@ $("stage").addEventListener("mousemove", e => {
   if (sym) { setH({type: "stock", key: sym}); tip(BY[sym], e); } else if (H && H.type === "stock") setH(PIN ? {type: "sector", key: PIN} : null);
 });
 $("stage").addEventListener("mouseleave", () => setH(PIN ? {type: "sector", key: PIN} : null));
-$("stage").addEventListener("click", e => { if (e.target.closest(".tile") || e.target.closest(".chip") || e.target.closest("#seclist")) return; if (H && H.type === "stock") openChart(H.key); });
+$("stage").addEventListener("click", e => { if (e.target.closest(".tile") || e.target.closest(".chip") || e.target.closest("#seclist") || e.target.closest("#side")) return; if (H && H.type === "stock") openChart(H.key); });
 
 // ---------- data ----------
 const SEEN = {};
@@ -891,7 +971,7 @@ setInterval(load, 4000);
 // ---------- pop-up chart with the smart-money layers, live last candle ----------
 let MC, MS, MV, MD = null, MTF = "5m", MSYM = null, MQ = null;
 const LAY = {ob: true, fvg: true, structure: true, liquidity: true, vwap: true};
-function openChart(sym) { MSYM = sym; MTF = isIdx(sym) ? "5m" : "1d"; $("modal").style.display = "flex"; $("tip").style.display = "none"; loadChart(); clearInterval(MQ); MQ = setInterval(liveCandle, 3000); }
+function openChart(sym) { MSYM = sym; MTF = "5m"; /* stocks open on 5 minutes (18 Dec); 1D is one click away */ $("modal").style.display = "flex"; $("tip").style.display = "none"; loadChart(); clearInterval(MQ); MQ = setInterval(liveCandle, 3000); }
 function closeChart() { $("modal").style.display = "none"; clearInterval(MQ); render(); }
 $("mx").onclick = closeChart; $("modal").onclick = e => { if (e.target.id === "modal") closeChart(); };
 addEventListener("keydown", e => { if (e.key === "Escape") closeChart(); });
