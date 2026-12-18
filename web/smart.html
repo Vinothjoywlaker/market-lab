@@ -268,7 +268,8 @@ button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
 #seclist .sr{display:flex;justify-content:space-between;padding:2px 3px;border-radius:3px;cursor:pointer;font-family:"JetBrains Mono",monospace}
 #seclist .sr:hover{background:rgba(127,127,127,.15)}
 
-#side{position:absolute;display:none;overflow:hidden;font-size:9.5px;box-sizing:border-box}
+#side{position:absolute;display:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;font-size:9.5px;box-sizing:border-box;scrollbar-width:none}
+#side::-webkit-scrollbar{display:none}          /* scrolls with the wheel or trackpad; no bar shown */
 #side .sd-h{font-size:8.5px;letter-spacing:.8px;color:var(--muted);font-weight:700;margin:0 0 2px 2px}
 #side .sd-r{display:flex;align-items:center;gap:4px;height:17px;padding:0 4px;border:1px solid var(--line);border-radius:4px;margin-bottom:1px;cursor:pointer;font-family:"JetBrains Mono",monospace;white-space:nowrap;overflow:hidden}
 #side .sd-r.ix{height:18px;justify-content:space-between}
@@ -535,12 +536,13 @@ function side(used) {
   const arrow = st => st ? `<b class="${st.dir === "bull" ? "up" : "down"}">${st.type}${st.dir === "bull" ? "↑" : "↓"}</b>` : "";
   let html = '<div class="sd-h">INDICES</div>' + ["NIFTY", "BANKNIFTY", "SENSEX"].map(k => { const i = D.indices && D.indices[k]; if (!i) return "";
     return `<div class="sd-r ix" data-i="${k}"><span>${k === "BANKNIFTY" ? "BANK" : k}</span><span class="${(i.pct || 0) >= 0 ? "up" : "down"}">${pc(i.pct)}</span>${arrow((i.read || {}).struct)}</div>`; }).join("");
-  const rows = Math.floor((h - 18 * 4 - 8) / 17);                 // what is left after the index block
-  if (rows >= 2) {
+  const rows = 60;                 // every saved event; the column scrolls when they do not fit (18 Dec)
+  if (h - 18 * 4 - 8 >= 34) {
     noteEvents();
     html += '<div class="sd-h" style="margin-top:6px">ABHI KYA HUA</div>' + (EVLOG.length ? EVLOG.slice(0, rows).map(e => `<div class="sd-r ev" data-s="${esc(e.sym)}"><span class="t">${esc(e.t)}</span><span class="n ${e.side === "bull" ? "up" : "down"}">${esc(e.sym)}</span>${e.st ? arrow(e.st) : `<b class="${e.side === "bull" ? "up" : "down"}">TOP20</b>`}</div>`).join("") : '<div class="sm" style="color:var(--muted);padding:2px 4px">Nothing new yet</div>');
   }
-  box.innerHTML = html;
+  if (box._html === html) return;          // nothing new: keep the scroll position and do not rebuild
+  const sc = box.scrollTop; box._html = html; box.innerHTML = html; box.scrollTop = sc;
   box.querySelectorAll(".sd-r").forEach(r => {
     r.onclick = e => { e.stopPropagation(); openChart(r.dataset.s || r.dataset.i); };
     if (r.dataset.s) { r.onmouseenter = () => setH({type: "stock", key: r.dataset.s}); r.onmouseleave = () => setH(PIN ? {type: "sector", key: PIN} : null); }
