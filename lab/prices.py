@@ -261,6 +261,7 @@ def _store(sym, k):
         return
     now = time.time()
     with _LOCK:
+        _new_day()
         cur = HUB.get(sym)
         timed = "t" in k
         moved = timed or (cur is not None and any(cur.get(a) != k[a] for a in ("ltp", "vol") if a in k and cur.get(a)))
@@ -359,8 +360,21 @@ class Feed:
             elif not self.fail:
                 self.fail = ValueError(f"Connection to {b.name} lost: {str(e)[:120]}")
 
+        def watchdog(ws):
+            seen = self.got
+            while not self.off.wait(60):
+                if _open_hours() and state["in"] and self.got == seen:
+                    self.log(f"live prices: {b.name} sent nothing for a minute, reconnecting")
+                    try:
+                        ws.close()
+                    except Exception:
+                        pass
+                    return
+                seen = self.got
+
         self.ws = websocket.WebSocketApp(url, header=headers, on_open=on_open, on_message=on_message, on_error=on_error)
-        self.ws.run_forever(ping_interval=0)
+        threading.Thread(target=watchdog, args=(self.ws,), daemon=True).start()
+        self.ws.run_forever(ping_interval=20, ping_timeout=10)      # websocket pings also catch a dead line
         if self.off.is_set():
             return
         if isinstance(self.fail, B.Refused) or not self.got:
@@ -396,6 +410,8 @@ class Feed:
 
 
 # ----------------------------------------------------------------------------- the loop
+if websocket is not None:
+    websocket.setdefaulttimeout(30)      # opening a connection never waits forever
 def _clear():
     with _LOCK:
         HUB.clear()
@@ -480,13 +496,23 @@ def run(symbols_fn, log=print):
 
 
 # ----------------------------------------------------------------------------- prices out
+def _new_day():
+    """At the first look on a new day, yesterday's ticks and minute closes are dropped (call with _LOCK held).
+    Without this a feed that stopped yesterday kept feeding the page yesterday's prices."""
+    d = M.now_ist().date()
+    if _MIN_DAY["d"] != d:
+        HUB.clear(); MIN.clear(); _MIN_DAY["d"] = d
+
+
 def minute_closes(sym):
     """Today's 1-minute closes for `sym` built from live ticks: {minute_epoch: close}, or {}."""
     with _LOCK:
+        _new_day()
         return dict(MIN.get(sym) or {})
 
 
 def snapshot(since=-1):
     """Ticks changed after sequence number `since` (all of them when since < 0)."""
     with _LOCK:
+        _new_day()
         return {s: dict(v) for s, v in HUB.items() if v.get("ltp") and (since < 0 or v.get("seq", 0) > since)}
