@@ -195,6 +195,8 @@ def _broker_closes(sym, yahoo):
         m = AN.minute_closes(sym)
     except Exception:
         return yahoo, False
+    day0 = int(pd.Timestamp.now(tz="Asia/Kolkata").normalize().timestamp())
+    m = {k: v for k, v in m.items() if k >= day0}          # today only: never draw yesterday's minutes
     if len(m) < 2:
         return yahoo, False
     s = pd.Series(list(m.values()), index=pd.to_datetime(list(m.keys()), unit="s", utc=True)).sort_index()
