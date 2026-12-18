@@ -175,6 +175,7 @@ table.ag td{padding:2px 4px;text-align:right;font-family:"JetBrains Mono";font-s
 
 /* lighter (18 Dec): no moving or pulsing decoration */
 .flow,.hub,.bub .run,.dot,#tpanel .tr.live,#tpanel .st.forming{animation:none!important}
+.bub,.bub circle.b{transition:none!important}
 #modal{backdrop-filter:none!important}
 </style>
 </head>
@@ -282,7 +283,7 @@ function hValues() {
 function horizon(fresh) {
   const v = $("view");
   if (fresh || !$("hsvg")) {
-    v.innerHTML = `<div class="vt"><b>Sector horizon · ${RL[ST.range]}</b><div>Higher = stronger · above the glowing NIFTY line = beating the market · click a sector to open it</div></div>
+    v.innerHTML = `<div class="vt"><b>Sector horizon · ${RL[ST.range]}</b><div>Higher = stronger · above the blue NIFTY line = beating the market · click a sector to open it</div></div>
       ${ST.range === "today" ? `<div class="replay"><button id="play">▶ Replay today</button><span class="muted" id="at">Now · live</span><input type="range" id="slider" min="0" max="375" value="375"></div>` : ""}
       <svg id="hsvg" class="fade-in" width="100%" height="100%"></svg>
       <div class="legend"><i style="background:var(--up)"></i>Up <i style="background:var(--down)"></i>Down &nbsp; Bigger bubble = bigger sector &nbsp; Light trail = where it was 30 minutes ago &nbsp; <span class="badge">RUNNING</span> = 1%+ ahead of NIFTY ${ST.range === "today" ? "today" : RL[ST.range]}</div>`;
@@ -307,7 +308,7 @@ function drawHorizon() {
   for (let x = Math.ceil(lo / step) * step; x <= hi; x += step) g += `<line x1="${L}" x2="${R}" y1="${Y(x)}" y2="${Y(x)}" stroke="#00000010"/><text x="${L - 8}" y="${Y(x) + 4}" font-size="10.5" fill="#6b7487" text-anchor="end">${x > 0 ? "+" : ""}${+x.toFixed(1)}%</text>`;
   if (nv != null) {
     g += `<line x1="${L}" x2="${R}" y1="${Y(nv + 1)}" y2="${Y(nv + 1)}" stroke="#22a05a" stroke-dasharray="5 5" opacity=".55"/><text x="${L + 6}" y="${Y(nv + 1) - 5}" font-size="10" font-weight="700" fill="#22a05a" letter-spacing=".8">RUNNING ZONE · 1%+ AHEAD OF NIFTY</text>`;
-    g += `<line x1="${L - 40}" x2="${R}" y1="${Y(nv)}" y2="${Y(nv)}" stroke="#2563eb" stroke-width="2.2" filter="url(#glow)"/>
+    g += `<line x1="${L - 40}" x2="${R}" y1="${Y(nv)}" y2="${Y(nv)}" stroke="#2563eb" stroke-width="2.2"/>
       <g><rect x="6" y="${Y(nv) - 14}" width="92" height="28" rx="7" fill="#2563eb"/><text x="52" y="${Y(nv) - 2}" fill="#fff" font-size="10" font-weight="800" text-anchor="middle" letter-spacing=".5">NIFTY 50</text><text x="52" y="${Y(nv) + 10}" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">${pc(nv)}</text></g>
       <text x="8" y="${Y(nv) - 20}" font-size="9.5" font-weight="700" fill="#22a05a">▲ BEATING</text><text x="8" y="${Y(nv) + 26}" font-size="9.5" font-weight="700" fill="#dc3f54">▼ TRAILING</text>`;
   }
@@ -375,7 +376,7 @@ function hSide() {
     + `<h3>Slipping</h3>` + (cl.filter(c => c.d < 0).sort((a, b) => a.d - b.d).slice(0, 4).map(c => `<div class="kv"><span>${esc(c.name)}</span><span class="mono">#${c.from} → #${c.to} <b class="down">▼${-c.d}</b></span></div>`).join("") || '<div class="muted">–</div>')
     + `<h3>All 20 sectors · ${RL[ST.range]} <small>above the line = beating NIFTY</small></h3>${list}`
     + `<h3>News &amp; policy radar <small>last 30 days · headlines as published</small></h3>` + d.news.map(h => newsItem(h, h.sector)).join("")
-    + `<h3>How to read the map</h3><div class="muted" style="font-size:12px">Every sector is a bubble. Its height is its move ${RL[ST.range].toLowerCase()}, and the glowing line is NIFTY 50: above it = beating the market. <span class="up">Green</span> / <span class="down">red</span> = up / down. A bigger bubble = a bigger sector (the market value of its stocks). The light trail shows where it was 30 minutes ago.</div>
+    + `<h3>How to read the map</h3><div class="muted" style="font-size:12px">Every sector is a bubble. Its height is its move ${RL[ST.range].toLowerCase()}, and the blue line is NIFTY 50: above it = beating the market. <span class="up">Green</span> / <span class="down">red</span> = up / down. A bigger bubble = a bigger sector (the market value of its stocks). The light trail shows where it was 30 minutes ago.</div>
       <div class="muted" style="font-size:11px;margin-top:10px">Screener output · not investment advice</div>`;
 }
 function newsItem(h, sec) {
@@ -423,7 +424,7 @@ function sector(fresh) {
   const RG = Math.min(W * .21, H * .25);
   const hasCards = d.news.length > 0, minX = hasCards ? 285 : 30;
   let svg = `<defs><radialGradient id="halo"><stop offset="0" stop-color="${d.ix.pct >= 0 ? "#22a05a" : "#dc3f54"}" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
-    <circle cx="${cx}" cy="${cy}" r="${RG * 1.5}" fill="url(#halo)"/>`;
+    `;
   [.55, .9, 1.25].forEach(k => svg += `<circle cx="${cx}" cy="${cy}" r="${RG * k}" fill="none" stroke="#00000009"/>`);
   let nodes = "";
   const up = d.ix.pct >= 0, hubC = up ? "#22a05a" : "#dc3f54";

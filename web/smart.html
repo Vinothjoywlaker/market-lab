@@ -232,7 +232,12 @@ button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
 
 /* ---- light mode for the browser (18 Dec): no glass blur, no glow, no looping animation ---- */
 #sm *,#sm *::before,#sm *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
-#sm .tile,#sm .tile.big,#sm .tile.hl,#sm .tr.live,#sm .st.forming,#sm .dot,#sm .flash-up,#sm .flash-down,#sm .rp,#sm .rp-sw{animation:none!important}
+#sm .tile,#sm .tile.big,#sm .tile.hl,#sm .tr.live,#sm .st.forming,#sm .dot,#sm .rp,#sm .rp-sw{animation:none!important}
+#sm .tile.flash-up,#sm .flash-up{animation:blinkup .9s ease-out!important}#sm .tile.flash-down,#sm .flash-down{animation:blinkdn .9s ease-out!important}
+@keyframes blinkup{0%,35%{background-color:rgba(var(--upR),.45);box-shadow:inset 0 0 0 2px var(--up)}}@keyframes blinkdn{0%,35%{background-color:rgba(var(--downR),.45);box-shadow:inset 0 0 0 2px var(--down)}}
+#sm .tile.big canvas{left:0;width:100%;top:44%;height:calc(56% - 17px);bottom:auto}
+#sm .tile.big .vbx{top:3px;left:42%}
+#sm .tile.big .px{top:30px!important}
 #sm .tile::after,#sm.dark #stage::before{display:none!important}
 #sm .tile,#sm .chip,#sm .icard{transition:none!important;box-shadow:none!important}
 #sm .tile.hl{transform:none;box-shadow:0 0 0 1.5px rgb(var(--gl))!important}
@@ -246,7 +251,6 @@ button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
 #sm .tile .vs i{box-shadow:none!important}
 #tip{background:#fff}#sm.dark #tip,#sm.dark ~ #tip{background:#0c0f15}
 #sm.dark header{background:#000}
-.flash-up{box-shadow:inset 0 0 0 1.5px var(--up)}.flash-down{box-shadow:inset 0 0 0 1.5px var(--down)}
 #seclist{position:absolute;display:none;width:190px;overflow:auto;z-index:6;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:11px}
 #seclist .sh{display:flex;align-items:center;gap:6px;font-size:11.5px}#seclist .sh b{flex:1;text-transform:uppercase;letter-spacing:.4px}
 #seclist .sh button{border:0;background:none;padding:0 2px;cursor:pointer;color:var(--muted)}
@@ -453,7 +457,7 @@ function chips() {
   const g = G;
   $("chips").style.display = SHOW_SECTORS ? "" : "none"; if (!SHOW_SECTORS) return;
   $("chips").style.left = "0px"; $("chips").style.top = g.T + "px"; $("chips").style.height = (g.B - g.T) + "px"; $("chips").style.width = g.CH + "px";
-  const secs = D.sectors, room = Math.max(4, Math.floor((g.B - g.T + 2) / 21));
+  const secs = D.sectors.slice().sort((a, b) => b.pct - a.pct), room = Math.max(4, Math.floor((g.B - g.T + 2) / 21));
   $("chips").innerHTML = secs.slice(0, room).map(s => `<div class="chip" data-sec="${esc(s.name)}"><div class="h"><span>${esc(s.name)}</span><span class="${s.pct >= 0 ? "up" : "down"}">${pc(s.pct)}</span></div>
     <div class="seg">${"<i></i>".repeat(Math.min(s.up, 24))}${'<i class="d"></i>'.repeat(Math.min(s.down, 24))}</div></div>`).join("");
   document.querySelectorAll(".chip").forEach(c => {
@@ -638,7 +642,7 @@ function beads() {
     const by = up ? ax - 6 - (k - 1) * 6 : ax + 6 + (k - 1) * 6;
     if (by < 2 || by > Hb - 2) continue;
     const m = matches(s);
-    if (s.trail != null && Math.abs(s.trail - FO(s)) > .15 && (!H || m)) {
+    if (false) {          // the fading 15-minute trail is off (18 Dec)
       const tx = X(s.trail), gr = x.createLinearGradient(tx, 0, bx, 0);
       gr.addColorStop(0, up ? `rgba(${C.upR},0)` : `rgba(${C.downR},0)`); gr.addColorStop(1, up ? `rgba(${C.upR},.7)` : `rgba(${C.downR},.7)`);
       x.strokeStyle = gr; x.lineWidth = 1.6; x.beginPath(); x.moveTo(tx, by); x.lineTo(bx, by); x.stroke();
@@ -657,7 +661,6 @@ function beads() {
     x.shadowColor = `rgba(${rgb},1)`; x.shadowBlur = 0; x.strokeStyle = `rgb(${rgb})`; x.lineWidth = 1.6; x.beginPath(); x.arc(b.x, b.y, 6, 0, 7); x.stroke();
     x.shadowBlur = 0; x.strokeStyle = `rgba(${rgb},.35)`; x.lineWidth = 1; x.beginPath(); x.arc(b.x, b.y, 10, 0, 7); x.stroke();
     x.fillStyle = "#fff"; x.beginPath(); x.arc(b.x, b.y, 2, 0, 7); x.fill(); } });
-  { const cx0 = X(0), gr = x.createRadialGradient(cx0, ax, 0, cx0, ax, 26); gr.addColorStop(0, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(cx0 - 26, ax - 26, 52, 52); }
   ["NIFTY", "BANKNIFTY", "SENSEX"].forEach(k => { const i = D.indices[k]; if (i) { x.fillStyle = C.ink; x.beginPath(); x.arc(X(i.from_open), ax, 3, 0, 7); x.fill(); } });
   const real = D.sectors.filter(s => s.name !== "OTHERS" && s.n >= 3), lead = real[0], lag = real.at(-1);
   const dia = (s, el, txt, arrow) => {
