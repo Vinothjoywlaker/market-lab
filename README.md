@@ -21,7 +21,8 @@ you look at the market and decide for yourself.
 
 ## What's new (December 2026)
 - **12 brokers instead of one.** Connect Angel One, Zerodha, Upstox, Dhan, Groww, FYERS, Kotak Neo, 5paisa, mStock, Shoonya, Flattrade or Paytm Money. Each has its own step-by-step guide inside the app.
-- **New look.** Black glass theme with glow (a light theme is one click away), and Smart Money now fills any screen size.
+- **Lighter and faster.** No glass blur, glow or looping animation, so the page uses about a tenth of the computer's effort it used before. Dark theme by default, light theme one click away, and Smart Money fills any screen size.
+- **Sectors on the left of Smart Money.** Point at a sector to light up its stocks; click it to keep it selected and list every stock in it with its move. Click a stock in the list to open its chart.
 - **Better research notes.** Readable in dark mode, and the Wikipedia summary is shown only when the page really belongs to that company.
 
 ⭐ **If this helps you, please star the repo.** It helps other traders find it.
@@ -389,6 +390,9 @@ The same guides are inside the app. Click your broker to open it.
 - You can remove a broker's keys, or go back to free data, from the same panel at any time.
 
 ## What's inside
+
+![Smart Money with a sector clicked: the list of its stocks beside the sector column](docs/sector-click.jpg)
+
 - **Smart Money:** every F&O stock's move since the open, the waterfall of strongest and weakest stocks, sector chips,
   live tiles, and smart-money structure (break of structure, order blocks, fair-value gaps, liquidity sweeps).
 - **Smart Money Replay:** pick any saved day and replay the tape minute by minute (Play, speed 1-8x, time slider).
