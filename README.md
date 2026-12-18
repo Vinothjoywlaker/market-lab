@@ -23,6 +23,8 @@ you look at the market and decide for yourself.
 - **12 brokers instead of one.** Connect Angel One, Zerodha, Upstox, Dhan, Groww, FYERS, Kotak Neo, 5paisa, mStock, Shoonya, Flattrade or Paytm Money. Each has its own step-by-step guide inside the app.
 - **Lighter and faster.** No glass blur, glow or looping animation, so the page uses about a tenth of the computer's effort it used before. Dark theme by default, light theme one click away, and Smart Money fills any screen size.
 - **Sectors on the left of Smart Money.** Point at a sector to light up its stocks; click it to keep it selected and list every stock in it with its move. Click a stock in the list to open its chart.
+- **Tiles blink** green when a price rises and red when it falls; the three big tiles show their chart and volume across the full width.
+- **Steadier live feed.** If your broker's connection goes quiet for a minute during market hours, Market Lab reconnects by itself, and a new day always starts with fresh data.
 - **Better research notes.** Readable in dark mode, and the Wikipedia summary is shown only when the page really belongs to that company.
 
 ⭐ **If this helps you, please star the repo.** It helps other traders find it.
