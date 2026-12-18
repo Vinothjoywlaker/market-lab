@@ -172,6 +172,10 @@ table.ag td{padding:2px 4px;text-align:right;font-family:"JetBrains Mono";font-s
 .rp-sw.o{background:#eef3fe}.rp-sw.o .h{color:#1d4ed8}.rp-sw.t{background:#fff6e5}.rp-sw.t .h{color:#9a5b00}
 .rp-foot{font-size:10px;color:var(--muted);margin-top:10px;line-height:1.45}
 @media (max-width:1100px){.rp-top{grid-template-columns:1fr 96px}.rp-sc{grid-column:1/-1}.rp-grid{grid-template-columns:1fr}.rp-swot{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* lighter (18 Dec): no moving or pulsing decoration */
+.flow,.hub,.bub .run,.dot,#tpanel .tr.live,#tpanel .st.forming{animation:none!important}
+#modal{backdrop-filter:none!important}
 </style>
 </head>
 <body>
@@ -660,7 +664,7 @@ function mover() {
     if (LAY.fvg) (ch.fvgs || []).forEach(z => zone(z, "rgba(124,92,230,.14)", "#7c5ce6", `FVG ${z.lo}–${z.hi} · ${z.status}`));
     tdraw(x, pw);
     x.restore(); }
-  requestAnimationFrame(mover);
+  if ($("modal").style.display === "flex") requestAnimationFrame(mover); else setTimeout(mover, 400);
 }
 function mlevels() {
   const r = MD.read; if (!r) { $("mlv").innerHTML = '<div class="muted">Not enough bars for a read.</div>'; $("mev").innerHTML = ""; return; }

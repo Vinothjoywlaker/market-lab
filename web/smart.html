@@ -229,6 +229,30 @@ button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
 #sm.dark .rp-sw.s{background:rgba(34,209,132,.1)}#sm.dark .rp-sw.s .h{color:#4fe0a0}#sm.dark .rp-sw.w{background:rgba(255,77,109,.1)}#sm.dark .rp-sw.w .h{color:#ff8fa3}
 #sm.dark .rp-sw.o .h{color:#8fb0ff}#sm.dark .rp-sw.t{color:inherit}#sm.dark .rp-sw.t .h{color:var(--gold)}
 #sm.dark .rp-spin{border-color:rgba(255,255,255,.14);border-top-color:#4d7cff}
+
+/* ---- light mode for the browser (18 Dec): no glass blur, no glow, no looping animation ---- */
+#sm *,#sm *::before,#sm *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
+#sm .tile,#sm .tile.big,#sm .tile.hl,#sm .tr.live,#sm .st.forming,#sm .dot,#sm .flash-up,#sm .flash-down,#sm .rp,#sm .rp-sw{animation:none!important}
+#sm .tile::after,#sm.dark #stage::before{display:none!important}
+#sm .tile,#sm .chip,#sm .icard{transition:none!important;box-shadow:none!important}
+#sm .tile.hl{transform:none;box-shadow:0 0 0 1.5px rgb(var(--gl))!important}
+#sm .chip.on{transform:none;box-shadow:0 0 0 1px var(--blue)!important}
+#sm .chip:hover{transform:none}
+#sm .chip .seg i{box-shadow:none!important}
+#sm .tile{background:rgba(var(--gl),.07)}#sm.dark .tile{background:rgba(var(--gl),.07)}
+#sm .chip{background:#fff}#sm.dark .chip{background:#0c0f15}
+#sm .tile .lab,#sm .tile .vbx{background:rgba(255,255,255,.92)}#sm.dark .tile .lab,#sm.dark .tile .vbx,#sm.dark .icard .lab{background:rgba(0,0,0,.75)}
+#sm.dark #stage{box-shadow:0 0 0 1px var(--line)!important;background:none}
+#sm .tile .vs i{box-shadow:none!important}
+#tip{background:#fff}#sm.dark #tip,#sm.dark ~ #tip{background:#0c0f15}
+#sm.dark header{background:#000}
+.flash-up{box-shadow:inset 0 0 0 1.5px var(--up)}.flash-down{box-shadow:inset 0 0 0 1.5px var(--down)}
+#seclist{position:absolute;display:none;width:190px;overflow:auto;z-index:6;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:11px}
+#seclist .sh{display:flex;align-items:center;gap:6px;font-size:11.5px}#seclist .sh b{flex:1;text-transform:uppercase;letter-spacing:.4px}
+#seclist .sh button{border:0;background:none;padding:0 2px;cursor:pointer;color:var(--muted)}
+#seclist .sm{color:var(--muted);font-size:9.5px;margin:2px 0 4px}
+#seclist .sr{display:flex;justify-content:space-between;padding:2px 3px;border-radius:3px;cursor:pointer;font-family:"JetBrains Mono",monospace}
+#seclist .sr:hover{background:rgba(127,127,127,.15)}
 </style>
 </head>
 <body>
@@ -253,6 +277,7 @@ button.on{background:#eef2ff;border-color:var(--blue);color:var(--blue)}
     <div class="slabel" id="lagl"></div><div class="slabel" id="leadl"></div>
     <div class="counts" id="counts"><div class="up">▲ BULLISH</div><div class="n up" id="nb">–</div><div class="down">▼ BEARISH</div><div class="n down" id="nr">–</div></div>
     <div id="chips"></div>
+    <div id="seclist"></div>
     <div id="tiles"><div class="half" id="hbull"></div><div class="half" id="hbear"></div></div>
   </div>
   <div class="cards" id="cards"></div>
@@ -324,7 +349,7 @@ function ladder(cv, bars, opt = {}) {
     bars.forEach((b, i) => {
       const v = vol[i] || 0; if (!v) return;
       const h = Math.max(1, v / vmx * (vH - 3)), up = b[3] >= b[0], spike = v > avg * 2;
-      x.shadowBlur = spike ? 8 : 0; x.shadowColor = `rgba(${up ? C.upR : C.downR},.9)`;
+      x.shadowBlur = 0; x.shadowColor = `rgba(${up ? C.upR : C.downR},.9)`;
       x.fillStyle = `rgba(${up ? C.upR : C.downR},${spike ? .95 : .55})`;
       x.fillRect(i * w + .5, Hh - h, Math.max(1, w - 1.2), h);
     });
@@ -351,7 +376,7 @@ function cards() {
 
 // ---------- geometry of the stage ----------
 const yScale = v => Math.sign(v) * Math.log1p(Math.abs(v) / .12);
-const SHOW_SECTORS = false;      // sector chips column on the left: off for now (the chart runs to the left edge)
+const SHOW_SECTORS = true;       // sector column on the left: hover or click a sector to see its stocks
 function geometry() {
   const st = $("stage"), W = st.clientWidth, Hs = st.clientHeight;
   const tilesW = Math.round(W * .37), wfW = Math.round(W * .065), gap = Math.round(W * .07);
@@ -411,6 +436,19 @@ function tiles() {
 }
 
 // ---------- sector chips ----------
+let PIN = null;          // a clicked sector stays selected; its stocks are listed beside the column
+function secList() {
+  const box = $("seclist"); if (!box) return;
+  if (!PIN || !D || !G) { box.style.display = "none"; return; }
+  const st = D.stocks.filter(s => s.sector === PIN).sort((a, b) => b.pct - a.pct), sec = D.sectors.find(s => s.name === PIN) || {};
+  box.style.left = (G.CH + 6) + "px"; box.style.top = G.T + "px"; box.style.maxHeight = (G.B - G.T) + "px"; box.style.display = "block";
+  box.innerHTML = `<div class="sh"><b>${esc(PIN)}</b><span class="${(sec.pct || 0) >= 0 ? "up" : "down"}">${pc(sec.pct)}</span><button type="button" title="Close">✕</button></div>
+    <div class="sm">${st.filter(s => s.pct > 0).length} up · ${st.filter(s => s.pct < 0).length} down · click a stock for its chart</div>` +
+    st.map(s => `<div class="sr" data-s="${esc(s.sym)}"><span>${esc(s.sym)}</span><span class="${s.pct >= 0 ? "up" : "down"}">${pc(s.pct)}</span></div>`).join("");
+  box.querySelector("button").onclick = e => { e.stopPropagation(); PIN = null; setH(null); secList(); };
+  box.querySelectorAll(".sr").forEach(r => { r.onclick = e => { e.stopPropagation(); openChart(r.dataset.s); };
+    r.onmouseenter = () => setH({type: "stock", key: r.dataset.s}); r.onmouseleave = () => setH({type: "sector", key: PIN}); });
+}
 function chips() {
   const g = G;
   $("chips").style.display = SHOW_SECTORS ? "" : "none"; if (!SHOW_SECTORS) return;
@@ -419,8 +457,9 @@ function chips() {
   $("chips").innerHTML = secs.slice(0, room).map(s => `<div class="chip" data-sec="${esc(s.name)}"><div class="h"><span>${esc(s.name)}</span><span class="${s.pct >= 0 ? "up" : "down"}">${pc(s.pct)}</span></div>
     <div class="seg">${"<i></i>".repeat(Math.min(s.up, 24))}${'<i class="d"></i>'.repeat(Math.min(s.down, 24))}</div></div>`).join("");
   document.querySelectorAll(".chip").forEach(c => {
-    c.onmouseenter = () => setH({type: "sector", key: c.dataset.sec});
-    c.onmouseleave = () => setH(null);
+    c.onmouseenter = () => { if (!PIN) setH({type: "sector", key: c.dataset.sec}); };
+    c.onmouseleave = () => { if (!PIN) setH(null); };
+    c.onclick = e => { e.stopPropagation(); PIN = PIN === c.dataset.sec ? null : c.dataset.sec; setH(PIN ? {type: "sector", key: PIN} : null); secList(); };
   });
 }
 
@@ -432,8 +471,7 @@ function FO(s) { const f = ANIM.from[s.sym]; if (!f) return s.from_open; const k
 function DP(s) { const f = ANIM.from[s.sym]; if (!f) return s.disp; const k = ease(animK()); return f[1] + (s.disp - f[1]) * k; }
 function animate() {
   ANIM.t0 = performance.now(); ANIM.from = PREV;
-  const step = () => { draw(); beads(); if (animK() < 1) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
+  ANIM.from = {}; draw(); beads();          // no tween: one redraw per update (lighter)
 }
 // ---------- the big canvas: lines, waterfall, connectors, zero line ----------
 const matches = s => !H || (H.type === "stock" ? s.sym === H.key : s.sector === H.key);
@@ -444,7 +482,7 @@ function smoothPath(x, pts) {
   for (let i = 1; i < pts.length - 1; i++) { const mx = (pts[i][0] + pts[i + 1][0]) / 2, my = (pts[i][1] + pts[i + 1][1]) / 2; x.quadraticCurveTo(pts[i][0], pts[i][1], mx, my); }
   x.lineTo(pts.at(-1)[0], pts.at(-1)[1]);
 }
-const REVEAL = {t0: 0, ms: 2200};
+const REVEAL = {t0: 0, ms: 1};          // intro sweep off
 function draw() {
   if (!D || !G) return;
   const g = G, cv = $("bg"), dpr = devicePixelRatio || 1;
@@ -502,9 +540,9 @@ function draw() {
     const rgb = up ? C.upR : C.downR;
     x.shadowBlur = 0;
     if (H && !m) { x.strokeStyle = lg(rgb, .22); x.lineWidth = .8; }
-    else if (H && H.type === "stock") { x.strokeStyle = up ? C.up : C.down; x.lineWidth = 2.8; x.shadowColor = `rgba(${rgb},.85)`; x.shadowBlur = 12; }
-    else if (H) { x.strokeStyle = up ? C.up : C.down; x.lineWidth = 1.8; x.shadowColor = `rgba(${rgb},.6)`; x.shadowBlur = 6; }
-    else { x.strokeStyle = lg(rgb, strong ? 1 : .4); x.lineWidth = strong ? 1.5 : .9; if (strong) { x.shadowColor = `rgba(${rgb},.7)`; x.shadowBlur = 6; } }
+    else if (H && H.type === "stock") { x.strokeStyle = up ? C.up : C.down; x.lineWidth = 2.8; x.shadowColor = `rgba(${rgb},.85)`; x.shadowBlur = 0; }
+    else if (H) { x.strokeStyle = up ? C.up : C.down; x.lineWidth = 1.8; x.shadowColor = `rgba(${rgb},.6)`; x.shadowBlur = 0; }
+    else { x.strokeStyle = lg(rgb, strong ? 1 : .4); x.lineWidth = strong ? 1.5 : .9; if (strong) { x.shadowColor = `rgba(${rgb},.7)`; x.shadowBlur = 0; } }
     x.beginPath(); smoothPath(x, pts); x.stroke();
     if (H && H.type === "stock" && m) { x.shadowBlur = 0; x.strokeStyle = "rgba(255,255,255,.65)"; x.lineWidth = .9; x.beginPath(); smoothPath(x, pts); x.stroke(); }
   }
@@ -533,14 +571,14 @@ function draw() {
     const len = Math.max(3, Math.abs(DP(s)) / mxd * wfW);
     const sel = H && H.type === "stock" && m;
     x.fillStyle = H && !m ? (up ? `rgba(${C.upR},.3)` : `rgba(${C.downR},.3)`) : up ? (strong || sel ? C.up : C.upL) : (strong || sel ? C.down : C.downL);
-    x.shadowBlur = sel ? 12 : strong && !H ? 4 : 0; x.shadowColor = up ? `rgba(${C.upR},.8)` : `rgba(${C.downR},.8)`;
+    x.shadowBlur = 0; x.shadowColor = up ? `rgba(${C.upR},.8)` : `rgba(${C.downR},.8)`;
     x.fillRect(g.wfL + 2, r.y - Math.max(.6, r.h * .35), len, Math.max(1.2, r.h * .7));
   }
   x.shadowBlur = 0;
   // brackets round the 20 strongest and the 20 weakest
   const brk = (a, b) => { const yA = a.y - a.h / 2 - 2, yB = b.y + b.h / 2 + 2, rgb = a.s.side === "bull" ? C.upR : C.downR;
     const gr = x.createLinearGradient(g.wfL, 0, g.wfR, 0); gr.addColorStop(0, `rgba(${rgb},.16)`); gr.addColorStop(1, `rgba(${rgb},.03)`); x.fillStyle = gr; x.fillRect(g.wfL, yA, g.wfR - g.wfL, yB - yA);
-    x.strokeStyle = `rgb(${rgb})`; x.shadowColor = `rgba(${rgb},.9)`; x.shadowBlur = 10; x.lineWidth = 1.6;
+    x.strokeStyle = `rgb(${rgb})`; x.shadowColor = `rgba(${rgb},.9)`; x.shadowBlur = 0; x.lineWidth = 1.6;
     [[g.wfL, 1, yA, 1], [g.wfL, 1, yB, -1], [g.wfR, -1, yA, 1], [g.wfR, -1, yB, -1]].forEach(([xx, d, yy, v]) => { x.beginPath(); x.moveTo(xx + d * 8, yy); x.lineTo(xx, yy); x.lineTo(xx, yy + v * 8); x.stroke(); });
     x.shadowBlur = 0; x.strokeStyle = `rgba(${rgb},.35)`; x.lineWidth = 1; [g.wfL, g.wfR].forEach(xx => { x.beginPath(); x.moveTo(xx, yA + 8); x.lineTo(xx, yB - 8); x.stroke(); }); };
   if (bull.length) brk(rows[0], rows[Math.min(19, bull.length - 1)]);
@@ -557,7 +595,7 @@ function draw() {
     const m = matches(r.s), sel = H && H.type === "stock" && m;
     if (H && !m) continue;
     const crgb = r.s.side === "bull" ? C.upR : C.downR;
-    x.strokeStyle = `rgba(${crgb},${sel ? 1 : .75})`; x.lineWidth = sel ? 2.4 : 1; x.shadowColor = `rgba(${crgb},${sel ? .9 : .45})`; x.shadowBlur = sel ? 12 : 4;
+    x.strokeStyle = `rgba(${crgb},${sel ? 1 : .75})`; x.lineWidth = sel ? 2.4 : 1; x.shadowColor = `rgba(${crgb},${sel ? .9 : .45})`; x.shadowBlur = 0;
     x.setLineDash([]);
     const sx = g.wfR, cx = (sx + tx) / 2;
     x.beginPath(); x.moveTo(sx, r.y); x.bezierCurveTo(cx, r.y, cx, ty, tx, ty); x.stroke();
@@ -567,14 +605,14 @@ function draw() {
   x.setLineDash([]);
   // the zero line: across the chart, then an S-curve to the gap between the bullish and bearish tiles
   const divY = (g.T + g.B) / 2;
-  x.shadowColor = `rgba(${C.zeroR},.55)`; x.shadowBlur = 8;
+  x.shadowColor = `rgba(${C.zeroR},.55)`; x.shadowBlur = 0;
   x.strokeStyle = C.zero; x.lineWidth = 1.6; x.beginPath(); x.moveTo(g.L, y0); x.lineTo(g.wfR, y0);
   const cx = (g.wfR + g.tilesL) / 2; x.bezierCurveTo(cx, y0, cx, divY, g.tilesL, divY); x.lineTo(g.W, divY); x.stroke();
   x.shadowBlur = 0;
   // the hovered stock's own connector, even when it is not in the top 20
   if (H && H.type === "stock") {
     const r = rows.find(r => r.s.sym === H.key);
-    if (r) { const u = r.s.side === "bull"; x.fillStyle = u ? C.up : C.down; x.shadowColor = u ? `rgba(${C.upR},.9)` : `rgba(${C.downR},.9)`; x.shadowBlur = 14; x.fillRect(g.wfL + 2, r.y - 1.5, Math.max(4, Math.abs(DP(r.s)) / mxd * wfW), 3); x.shadowBlur = 0; }
+    if (r) { const u = r.s.side === "bull"; x.fillStyle = u ? C.up : C.down; x.shadowColor = u ? `rgba(${C.upR},.9)` : `rgba(${C.downR},.9)`; x.shadowBlur = 0; x.fillRect(g.wfL + 2, r.y - 1.5, Math.max(4, Math.abs(DP(r.s)) / mxd * wfW), 3); x.shadowBlur = 0; }
   }
 }
 function valAt(p, m) { let v = 0; for (const q of p) { if (q[0] <= m) v = q[1]; else break; } return v; }
@@ -607,7 +645,7 @@ function beads() {
     }
     const bsel = H && H.type === "stock" && m;
     x.fillStyle = H && !m ? (up ? `rgba(${C.upR},.35)` : `rgba(${C.downR},.35)`) : up ? C.up : C.down;
-    x.shadowColor = up ? `rgba(${C.upR},.9)` : `rgba(${C.downR},.9)`; x.shadowBlur = bsel ? 14 : H && !m ? 0 : 3;
+    x.shadowColor = up ? `rgba(${C.upR},.9)` : `rgba(${C.downR},.9)`; x.shadowBlur = 0;
     x.beginPath(); x.arc(bx, by, bsel ? 4.8 : 2.6, 0, 7); x.fill(); x.shadowBlur = 0;
     if (bsel) { x.strokeStyle = up ? `rgba(${C.upR},.45)` : `rgba(${C.downR},.45)`; x.lineWidth = 1; x.beginPath(); x.arc(bx, by, 8, 0, 7); x.stroke(); x.fillStyle = "rgba(255,255,255,.85)"; x.beginPath(); x.arc(bx - 1.4, by - 1.4, 1.4, 0, 7); x.fill(); }
     BEADS.push({s, x: bx, y: by});
@@ -616,7 +654,7 @@ function beads() {
   // extremes circled, indices as dots, leading / lagging sector as diamonds
   const ext = [BY[D.bull[0]], BY[D.bear[0]]].filter(Boolean);
   ext.forEach(s => { const b = BEADS.find(q => q.s === s); if (b) { const rgb = s.side === "bull" ? C.upR : C.downR;
-    x.shadowColor = `rgba(${rgb},1)`; x.shadowBlur = 12; x.strokeStyle = `rgb(${rgb})`; x.lineWidth = 1.6; x.beginPath(); x.arc(b.x, b.y, 6, 0, 7); x.stroke();
+    x.shadowColor = `rgba(${rgb},1)`; x.shadowBlur = 0; x.strokeStyle = `rgb(${rgb})`; x.lineWidth = 1.6; x.beginPath(); x.arc(b.x, b.y, 6, 0, 7); x.stroke();
     x.shadowBlur = 0; x.strokeStyle = `rgba(${rgb},.35)`; x.lineWidth = 1; x.beginPath(); x.arc(b.x, b.y, 10, 0, 7); x.stroke();
     x.fillStyle = "#fff"; x.beginPath(); x.arc(b.x, b.y, 2, 0, 7); x.fill(); } });
   { const cx0 = X(0), gr = x.createRadialGradient(cx0, ax, 0, cx0, ax, 26); gr.addColorStop(0, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(cx0 - 26, ax - 26, 52, 52); }
@@ -657,16 +695,16 @@ function nearestLine(mx, my) {
   return best;
 }
 $("stage").addEventListener("mousemove", e => {
-  if (e.target.closest(".tile") || e.target.closest(".chip")) return;
+  if (e.target.closest(".tile") || e.target.closest(".chip") || e.target.closest("#seclist")) return;
   const st = $("stage").getBoundingClientRect(), mx = e.clientX - st.left, my = e.clientY - st.top, g = G; if (!g) return;
   let sym = null;
   if (my < g.beadsH && mx < g.W - 84) { let bd = 8; BEADS.forEach(b => { const d = Math.hypot(b.x - mx, b.y - my); if (d < bd) { bd = d; sym = b.s.sym; } }); }
   else if (mx >= g.wfL && mx <= g.wfR) { const r = ROWS.find(r => Math.abs(r.y - my) <= Math.max(2, r.h / 2)); sym = r && r.s.sym; }
   else if (mx < g.chartR && mx > g.L) sym = nearestLine(mx, my);
-  if (sym) { setH({type: "stock", key: sym}); tip(BY[sym], e); } else if (H && H.type === "stock") setH(null);
+  if (sym) { setH({type: "stock", key: sym}); tip(BY[sym], e); } else if (H && H.type === "stock") setH(PIN ? {type: "sector", key: PIN} : null);
 });
-$("stage").addEventListener("mouseleave", () => setH(null));
-$("stage").addEventListener("click", e => { if (e.target.closest(".tile") || e.target.closest(".chip")) return; if (H && H.type === "stock") openChart(H.key); });
+$("stage").addEventListener("mouseleave", () => setH(PIN ? {type: "sector", key: PIN} : null));
+$("stage").addEventListener("click", e => { if (e.target.closest(".tile") || e.target.closest(".chip") || e.target.closest("#seclist")) return; if (H && H.type === "stock") openChart(H.key); });
 
 // ---------- data ----------
 const SEEN = {};
@@ -675,10 +713,9 @@ function flash() {
 }
 function render() {
   if (!D || !D.stocks || !D.stocks.length) return;
-  if (!REVEAL.t0) REVEAL.t0 = performance.now();
   G = geometry(); BY = Object.fromEntries(D.stocks.map(s => [s.sym, s]));
   $("nb").textContent = D.bull.length; $("nr").textContent = D.bear.length;
-  cards(); tiles(); chips(); flash();
+  cards(); tiles(); chips(); secList(); flash();
   animate();
   PREV = Object.fromEntries(D.stocks.map(x => [x.sym, [x.from_open, x.disp]]));
   if (H && H.type === "stock") setH({...H});
@@ -722,7 +759,7 @@ function fxLoop(now) {
     const R = big ? 14 : 10, gr = x.createRadialGradient(p[0], p[1], 0, p[0], p[1], R);
     gr.addColorStop(0, `rgba(${rgb},.55)`); gr.addColorStop(.35, `rgba(${rgb},.2)`); gr.addColorStop(1, `rgba(${rgb},0)`);
     x.fillStyle = gr; x.beginPath(); x.arc(p[0], p[1], R, 0, 7); x.fill();
-    x.shadowColor = `rgba(${rgb},1)`; x.shadowBlur = 10; x.fillStyle = `rgb(${rgb})`; x.beginPath(); x.arc(p[0], p[1], big ? 3.2 : 2.5, 0, 7); x.fill();
+    x.shadowColor = `rgba(${rgb},1)`; x.shadowBlur = 0; x.fillStyle = `rgb(${rgb})`; x.beginPath(); x.arc(p[0], p[1], big ? 3.2 : 2.5, 0, 7); x.fill();
     x.shadowBlur = 0; x.fillStyle = "rgba(255,255,255,.95)"; x.beginPath(); x.arc(p[0], p[1], big ? 1.4 : 1.1, 0, 7); x.fill();
   };
   const tail = (P, f, rgb) => {          // a short fading streak behind the light
@@ -777,7 +814,7 @@ function fastRender() {
   const sig = D.bull.slice(0, 20).join() + "|" + D.bear.slice(0, 20).join();
   if (sig !== SIG) { SIG = sig; render(); return; }
   $("nb").textContent = D.bull.length; $("nr").textContent = D.bear.length;
-  cards(); chips();
+  cards(); chips(); secList();
   document.querySelectorAll(".tile[data-s]").forEach(t => {
     const s = BY[t.dataset.s]; if (!s) return;
     t.dataset.v = s.ltp;
@@ -926,7 +963,7 @@ function over() {
     tdraw(x, pw);
     x.restore();
   }
-  requestAnimationFrame(over);
+  if ($("modal").style.display === "flex") requestAnimationFrame(over); else setTimeout(over, 400);
 }
 function levels() {
   const r = MD.read; if (!r) { $("mlv").innerHTML = '<div class="muted">Not enough bars for a read.</div>'; $("mev").innerHTML = ""; return; }
