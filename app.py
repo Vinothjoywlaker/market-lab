@@ -20,6 +20,7 @@ from sm import feed as F
 from sm import replay as RP
 from sx import live as L
 from sx import market as M
+from sx import feeds as FD
 from sx import news as N
 from sx import smc
 from sx import universe as U
@@ -532,6 +533,8 @@ class Handler(SimpleHTTPRequestHandler):
             if u.path == "/api/lab/journal":
                 return self.send_json(LV.journal())
             # Sector Map
+            if u.path == "/api/news/sources":
+                return self.send_json({"sources": FD.status()})
             if u.path == "/api/status":
                 return self.send_json({"ready": bool(L.S["indices"]) and bool(U.U["cls"]), "progress": U.U["progress"], "time": L.S["time"],
                                        "classified": len(U.U["cls"]), "history": len(U.U["hist"])})

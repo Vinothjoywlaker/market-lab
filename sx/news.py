@@ -1,5 +1,8 @@
-"""Headlines for a sector or a stock (Google News, India edition), tagged as results, policy
-or news, cached for 15 minutes per query."""
+"""Headlines for a sector, a stock or the whole market, tagged as results, policy or news.
+
+Two kinds of source are merged: Google News (India edition, searched per topic, cached 15 minutes per query) and the
+publishers' own RSS feeds (Mint, Moneycontrol, The Hindu, Hindu BusinessLine, Economic Times, Business Standard ...; see
+sx/feeds.py). When both carry the same headline, the publisher's own copy is kept."""
 import re
 import time
 import urllib.parse
@@ -7,6 +10,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
+from . import feeds as FD
 from . import market as M
 
 _CACHE = {}
@@ -57,15 +61,39 @@ def search(q, days=30, limit=20):
     return out[:limit]
 
 
+def _key(title):
+    return re.sub(r"\W+", "", title.lower())[:60]
+
+
+def merge(direct, google, limit):
+    """Publisher items first (so they win a tie), then Google News; one line per headline, newest first."""
+    out, seen = [], set()
+    for h in list(direct) + list(google):
+        k = _key(h["title"])
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append({"time": h["time"], "title": h["title"], "source": h["source"], "link": h["link"], "tag": h.get("tag") or tag(h["title"])})
+    out.sort(key=lambda x: x["time"], reverse=True)
+    return out[:limit]
+
+
+def _direct(h):
+    return {**h, "tag": tag(h["title"])}
+
+
 def sector(name, wait=True):
     q = QUERY.get(name, name + " stocks india")
+    pats = FD.terms_from_query(q)
     if not wait:
-        return _CACHE.get((q, 30), (0, []))[1]      # whatever the background warmer already has
-    return search(q)
+        # whatever the background warmer already has: no waiting on the network
+        return merge([_direct(h) for h in FD.find(pats, days=30, limit=20, wait=False)], _CACHE.get((q, 30), (0, []))[1], 20)
+    return merge([_direct(h) for h in FD.find(pats, days=30, limit=20)], search(q), 20)
 
 
 def warm(names):
     """Keep every sector's and the market's headlines fresh in the background."""
+    FD.refresh()
     for n in names:
         sector(n)
         time.sleep(0.5)
@@ -74,8 +102,9 @@ def warm(names):
 
 def stock(sym, company):
     short = re.sub(r"\b(limited|ltd\.?|corporation|corp\.?|india|industries)\b", "", company or sym, flags=re.I).strip(" .,")
-    return search(f'"{short}" OR {sym}', days=60, limit=12)
+    pats = [FD._phrase(x) for x in {short, sym} if len(x) >= 2]
+    return merge([_direct(h) for h in FD.find(pats, days=60, limit=12)], search(f'"{short}" OR {sym}', days=60, limit=12), 12)
 
 
 def market():
-    return search("sensex OR nifty OR \"stock market\" india", days=30, limit=30)
+    return merge([_direct(h) for h in FD.find(market=True, days=30, limit=30)], search("sensex OR nifty OR \"stock market\" india", days=30, limit=30), 30)

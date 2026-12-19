@@ -435,8 +435,23 @@ backtest. It takes 10-20 minutes the first time.
 Then open **http://localhost:8810** (it opens by itself). Keep the window running while you use it.
 Refresh the data and backtest any time with `.venv/bin/python -m lab.setup` (Windows: `.venv\Scripts\python -m lab.setup`).
 
+## News from the publishers
+
+Headlines for sectors, stocks and the market now come from two places, merged and de-duplicated: Google News (as before)
+and the publishers' own public RSS feeds: **Mint, Moneycontrol, The Hindu, The Hindu BusinessLine, Economic Times,
+Business Standard, Financial Express, CNBC-TV18 and Hindustan Times**. If both carry a headline, the publisher's own link
+is kept. Only the headline, link, source and time are stored; the page links out to the publisher.
+
+- See which feeds are working: open `http://localhost:8810/api/news/sources`.
+- Add or switch off feeds: create `data/news_sources.json`
+  ```json
+  {"add": [{"name": "My Source", "url": "https://example.com/rss.xml", "market": true}],
+   "disable": ["Business Standard", "hindustantimes"]}
+  ```
+- A feed that is down or has moved is skipped and its last good headlines stay; nothing else is affected.
+
 ## Data sources
-NSE's public website (index members, quotes, company filings), Yahoo Finance (price history), Google News RSS
+NSE's public website (index members, quotes, company filings), Yahoo Finance (price history), Google News RSS and the publishers' RSS feeds
 (headlines) and Wikipedia (company summaries), each fetched politely from your own computer for your own use. Optional: market data from your own broker, with **your own** keys (see Live prices above). The public NSE instrument list comes from Upstox's or Zerodha's published file. Check each source's terms before using the data for anything else.
 
 ## Updating from an older version
