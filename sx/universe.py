@@ -12,6 +12,7 @@ import urllib.parse
 import numpy as np
 import pandas as pd
 
+from lab import universe_cfg as UC
 from . import market as M
 
 CLS = M.DATA / "classification.json"
@@ -54,8 +55,7 @@ U = {"list": {}, "cls": {}, "hist": {}, "progress": ""}
 
 
 def nifty500():
-    b = M.get("https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv").decode()
-    return {r["Symbol"]: {"name": r["Company Name"], "industry": r["Industry"]} for r in csv.DictReader(io.StringIO(b))}
+    return {r["Symbol"]: {"name": r["Company Name"], "industry": r["Industry"]} for r in UC.rows()}
 
 
 def quote(sym):

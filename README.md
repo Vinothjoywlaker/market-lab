@@ -450,6 +450,20 @@ is kept. Only the headline, link, source and time are stored; the page links out
   ```
 - A feed that is down or has moved is skipped and its last good headlines stay; nothing else is affected.
 
+## Tracking more than the Nifty 500
+
+By default Market Lab tracks the Nifty 500 plus every F&O stock (about 520 stocks). To track the **Nifty Total Market**
+(about 750 stocks), create `data/universe.json`:
+
+```json
+{"index": "total_market"}
+```
+
+Other options: `"index": "microcap250"`, `"csv_url": "<any NSE index list CSV>"`, `"extra": ["SYMBOL"]` to add stocks by
+hand and `"exclude": ["SYMBOL"]` to drop ones Yahoo cannot find. Then re-run setup (`python -m lab.setup`) so the new
+stocks are downloaded and backtested. Expect a longer setup, and a heavier live sector refresh. If NSE's list cannot be
+fetched, Market Lab falls back to the Nifty 500 and says so in the log.
+
 ## Data sources
 NSE's public website (index members, quotes, company filings), Yahoo Finance (price history), Google News RSS and the publishers' RSS feeds
 (headlines) and Wikipedia (company summaries), each fetched politely from your own computer for your own use. Optional: market data from your own broker, with **your own** keys (see Live prices above). The public NSE instrument list comes from Upstox's or Zerodha's published file. Check each source's terms before using the data for anything else.

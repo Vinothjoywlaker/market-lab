@@ -12,6 +12,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sm import market as M          # noqa: E402
+from lab import universe_cfg as UC  # noqa: E402
 
 ROOT = M.DATA / "bars"
 INDICES = {"NIFTY": "^NSEI", "BANKNIFTY": "^NSEBANK", "SENSEX": "^BSESN", "FINNIFTY": "NIFTY_FIN_SERVICE.NS",
@@ -26,9 +27,8 @@ def yahoo(sym):
 
 
 def universe():
-    """Nifty 500 plus every F&O stock (NSE's own lists)."""
-    b = M.get("https://nsearchives.nseindia.com/content/indices/ind_nifty500list.csv").decode()
-    syms = {r["Symbol"] for r in csv.DictReader(io.StringIO(b))}
+    """The chosen index list (Nifty 500 unless data/universe.json says otherwise) plus every F&O stock."""
+    syms = {r["Symbol"] for r in UC.rows()}
     try:
         q = urllib.parse.quote("SECURITIES IN F&O")
         rows = M.get_json(f"https://www.nseindia.com/api/NextApi/apiClient/marketWatchApi?functionName=getIndicesData&symbol={q}")["data"]["data"]
