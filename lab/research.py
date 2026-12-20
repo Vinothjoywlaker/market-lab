@@ -316,10 +316,76 @@ def build(sym):
     return out
 
 
+FUND = M.DATA / "fundamentals.json"
+
+
+def _cagr(d, years):
+    """Compound yearly price growth over the last `years` (a plain return for 1 year); None if the history is too short."""
+    t = d.index[-1]
+    target = t - pd.DateOffset(years=years)
+    before = d["close"][d.index <= target]
+    if before.empty or (target - before.index[-1]).days > 10 or before.iloc[-1] <= 0:
+        return None
+    return round(((d["close"].iloc[-1] / before.iloc[-1]) ** (1 / years) - 1) * 100, 1)
+
+
+def key_stats(sym, r):
+    """The headline numbers: what can be worked out from NSE quarterly filings and our price bars, topped up and
+    overridden by data/fundamentals.json for anything those free sources do not carry (book value, ROE, ROCE,
+    dividend yield, face value, 3 to 10 year growth ...). Recomputed on every request, never cached."""
+    price, hi, lo, pe = r.get("ltp"), r.get("high52"), r.get("low52"), r.get("pe")
+    fin = r.get("results") or []
+    st = {"mcap_cr": r.get("mcap_cr"), "price": price, "high52": hi, "low52": lo, "pe": pe, "industry_pe": r.get("sector_pe"),
+          "from_high": round(price / hi, 2) if price and hi else None, "debt_equity": (r.get("balance") or {}).get("de"),
+          "sales_growth": {}, "profit_growth": {}, "price_cagr": {}, "roe_hist": {}}
+    eps = [x.get("eps") for x in fin[-4:]]
+    if len(fin) >= 4 and all(e is not None for e in eps):
+        st["eps"] = round(sum(eps), 1)
+    if len(fin) >= 8:
+        for key, name in (("income", "sales_growth"), ("profit", "profit_growth")):
+            a, b = [x.get(key) for x in fin[-4:]], [x.get(key) for x in fin[-8:-4]]
+            if all(v is not None for v in a + b) and sum(b) > 0:
+                st[name]["ttm"] = round((sum(a) / sum(b) - 1) * 100, 1)
+    try:
+        d = B.load(sym, "1d")
+        if d is not None and len(d) > 200:
+            for y in (1, 3, 5, 10):
+                v = _cagr(d, y)
+                if v is not None:
+                    st["price_cagr"][f"{y}y"] = v
+    except Exception:
+        pass
+    manual = []
+    try:
+        mine = json.loads(FUND.read_text()).get(sym.upper()) or {}
+    except Exception:
+        mine = {}
+    for k, v in mine.items():
+        if isinstance(v, dict):
+            for kk, vv in v.items():
+                if vv is not None:
+                    st.setdefault(k, {})[kk] = vv
+                    manual.append(f"{k}.{kk}")
+        elif v is not None:
+            st[k] = v
+            manual.append(k)
+    p = st.get("price")
+    if st.get("book_value") and p and "pb" not in mine:
+        st["pb"] = round(p / st["book_value"], 1)
+    if st.get("pb") and st.get("pe") and "pb_x_pe" not in mine:
+        st["pb_x_pe"] = round(st["pb"] * st["pe"])
+    g = st.get("eps_growth_3y")
+    if g and g > 0 and st.get("pe") and "peg" not in mine:
+        st["peg"] = round(st["pe"] / g, 2)
+    st["manual"] = manual
+    return st
+
+
 def report(sym, fresh=False):
     p = DIR / f"{sym}.json"
     if not fresh and p.exists() and time.time() - p.stat().st_mtime < 12 * 3600:
-        return json.loads(p.read_text())
-    r = build(sym)
-    p.write_text(json.dumps(r, default=float))
-    return r
+        r = json.loads(p.read_text())
+    else:
+        r = build(sym)
+        p.write_text(json.dumps(r, default=float))
+    return {**r, "stats": key_stats(sym, r)}

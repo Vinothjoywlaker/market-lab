@@ -1,0 +1,16 @@
+{
+  "YOURSYMBOL": {
+    "book_value": 848,
+    "roce": 38.1,
+    "roe": 32.6,
+    "face_value": 2,
+    "dividend_yield": 0.06,
+    "eps_growth_3y": 30.4,
+    "eps_growth_5y": 44.6,
+    "g_factor": 5.0,
+    "sales_growth": {"10y": null, "5y": 18, "3y": 18, "ttm": 14},
+    "profit_growth": {"10y": null, "5y": 11, "3y": 17, "ttm": 33},
+    "price_cagr": {"10y": null, "5y": null, "3y": 14, "1y": 30},
+    "roe_hist": {"10y": null, "5y": 17, "3y": 16, "last": 13}
+  }
+}

@@ -464,6 +464,16 @@ hand and `"exclude": ["SYMBOL"]` to drop ones Yahoo cannot find. Then re-run set
 stocks are downloaded and backtested. Expect a longer setup, and a heavier live sector refresh. If NSE's list cannot be
 fetched, Market Lab falls back to the Nifty 500 and says so in the log.
 
+## Key numbers under each stock
+
+The research note now opens with a **Key numbers** block: market cap, price, 52-week high/low, P/E, industry P/E, EPS,
+debt to equity, book value, P/B, ROCE, ROE, dividend yield, face value, PEG, EPS growth, and four small cards for
+compounded sales growth, profit growth, price CAGR and ROE. Market cap, price, 52-week range, P/E, industry P/E, debt to
+equity, 12-month EPS, 12-month sales and profit growth, and 1/3/5/10-year price growth come from NSE and the price history.
+Figures the free sources do not carry (book value, ROE, ROCE, dividend yield, face value, 3 to 10 year growth) can be added
+per stock in `data/fundamentals.json`; see `docs/fundamentals.example.json`. Anything you add overrides the computed value,
+and P/B, PB x PE and PEG are worked out from it. Blank figures are simply left out.
+
 ## Data sources
 NSE's public website (index members, quotes, company filings), Yahoo Finance (price history), Google News RSS and the publishers' RSS feeds
 (headlines) and Wikipedia (company summaries), each fetched politely from your own computer for your own use. Optional: market data from your own broker, with **your own** keys (see Live prices above). The public NSE instrument list comes from Upstox's or Zerodha's published file. Check each source's terms before using the data for anything else.

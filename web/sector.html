@@ -147,6 +147,14 @@ table.ag td{padding:2px 4px;text-align:right;font-family:"JetBrains Mono";font-s
 .rp-sec{margin-top:12px;border-top:1px solid #eef1f5;padding-top:9px}
 .rp-sec p{margin:4px 0;font-size:12.5px;line-height:1.55;color:#252c3a}.rp-sec p:first-of-type{font-weight:600}
 .rp-wiki{color:#4b5468!important;font-size:12px!important;background:#f7f8fb;border-radius:7px;padding:6px 9px}.rp-wiki a{color:#2563eb;text-decoration:none;font-weight:600}
+.rp-ks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px;margin-top:6px}
+.rp-ks>div{display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:6px;font-size:11.5px;color:var(--muted)}
+.rp-ks>div:nth-child(6n+4),.rp-ks>div:nth-child(6n+5),.rp-ks>div:nth-child(6n+6){background:#f6f7fa}
+.rp-ks b{color:var(--ink);font-family:"JetBrains Mono",monospace;font-size:11.5px;white-space:nowrap}.rp-ks i{font-style:normal;color:#b6bdc9}
+.rp-gc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:9px}
+.rp-gc>div{border:1px solid #eef1f5;border-radius:9px;padding:8px 10px;font-size:11px;color:var(--muted)}
+.rp-gc h5{margin:0 0 4px;font:700 11.5px Inter,sans-serif;color:var(--ink)}.rp-gc p{display:flex;justify-content:space-between;margin:2px 0;font-size:11px}.rp-gc b{font-family:"JetBrains Mono",monospace;color:var(--ink)}
+@media(max-width:900px){.rp-ks{grid-template-columns:repeat(2,minmax(0,1fr))}.rp-gc{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
 .rp-card{border:1px solid #eef1f5;border-radius:9px;padding:9px 11px;transition:box-shadow .2s,transform .2s}.rp-card:hover{box-shadow:0 8px 20px -14px rgba(20,26,38,.4);transform:translateY(-1px)}
 .rp-q{width:100%;height:auto;margin-top:6px}.rp-bar{transform-origin:bottom;transform-box:fill-box;animation:rpgy .7s cubic-bezier(.2,.8,.2,1) both}@keyframes rpgy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
@@ -848,6 +856,29 @@ async function rload() {
     RPT = r; rdraw();
   } catch (e) { if (seq === RSEQ) el.innerHTML = '<div class="rp"><div class="muted">Research note unavailable right now.</div></div>'; }
 }
+function statsHtml(r) {
+  const st = r.stats; if (!st) return "";
+  const n = (v, d = 0, u = "") => v == null || !isFinite(v) ? null : rf(v, d) + u;
+  const rows = [["Market Cap", n(st.mcap_cr, 0, " Cr.") && "₹ " + n(st.mcap_cr, 0, " Cr.")], ["Current Price", n(st.price, 0) && "₹ " + n(st.price, 2)],
+    ["High / Low", st.high52 && st.low52 ? "₹ " + n(st.high52, 0) + " / " + n(st.low52, 0) : null], ["Stock P/E", n(st.pe, 1)],
+    ["Book Value", n(st.book_value, 0) && "₹ " + n(st.book_value, 0)], ["Dividend Yield", n(st.dividend_yield, 2, " %")],
+    ["ROCE", n(st.roce, 1, " %")], ["ROE", n(st.roe, 1, " %")], ["Face Value", n(st.face_value, 2) && "₹ " + n(st.face_value, 2)],
+    ["Price to book value", n(st.pb, 1)], ["PB × PE", n(st.pb_x_pe, 0)], ["From 52w high", n(st.from_high, 2)],
+    ["Debt to equity", n(st.debt_equity, 2)], ["EPS (12 months)", n(st.eps, 1) && "₹ " + n(st.eps, 1)], ["PEG ratio", n(st.peg, 2)],
+    ["EPS growth 3 years", n(st.eps_growth_3y, 1, " %")], ["EPS growth 5 years", n(st.eps_growth_5y, 1, " %")], ["Industry PE", n(st.industry_pe, 1)],
+    ["G Factor", n(st.g_factor, 2)]].filter(x => x[1]);
+  const grp = (title, key, items) => { const v = st[key] || {}; return `<div><h5>${title}</h5>${items.map(([k, l]) => `<p><span>${l}:</span><b>${v[k] == null ? "" : rf(v[k], 0) + "%"}</b></p>`).join("")}</div>`; };
+  const any = k => Object.keys(st[k] || {}).length;
+  if (!rows.length && !(any("sales_growth") || any("profit_growth") || any("price_cagr") || any("roe_hist"))) return "";
+  return `<div class="rp-sec"><div class="h">KEY NUMBERS</div>
+    <div class="rp-ks">${rows.map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("")}</div>
+    ${any("sales_growth") || any("profit_growth") || any("price_cagr") || any("roe_hist") ? `<div class="rp-gc">
+      ${grp("Compounded Sales Growth", "sales_growth", [["10y", "10 Years"], ["5y", "5 Years"], ["3y", "3 Years"], ["ttm", "TTM"]])}
+      ${grp("Compounded Profit Growth", "profit_growth", [["10y", "10 Years"], ["5y", "5 Years"], ["3y", "3 Years"], ["ttm", "TTM"]])}
+      ${grp("Stock Price CAGR", "price_cagr", [["10y", "10 Years"], ["5y", "5 Years"], ["3y", "3 Years"], ["1y", "1 Year"]])}
+      ${grp("Return on Equity", "roe_hist", [["10y", "10 Years"], ["5y", "5 Years"], ["3y", "3 Years"], ["last", "Last Year"]])}</div>` : ""}
+    <div class="rp-foot" style="margin-top:6px">Worked out from NSE filings and price history${st.manual && st.manual.length ? ", plus the figures you added in data/fundamentals.json" : ""}. A blank means that figure is not available from the free sources; add it in data/fundamentals.json.</div></div>`;
+}
 function ring(score, grade) {
   const c = 2 * Math.PI * 34, col = score >= 75 ? "#16a34a" : score >= 62 ? "#65a30d" : score >= 48 ? "#d97706" : score >= 35 ? "#ea580c" : "#dc2626";
   return `<svg viewBox="0 0 84 84" class="rp-ring"><circle cx="42" cy="42" r="34" fill="none" stroke="#eef1f5" stroke-width="8"/>
@@ -888,6 +919,8 @@ function rdraw() {
     <div class="rp-sec"><div class="h">IN SIMPLE WORDS</div>
       ${r.summary.map(l => `<p>${esc(l)}</p>`).join("")}
       ${r.wiki ? `<p class="rp-wiki">${esc(r.wiki.text)} ${r.wiki.url ? `<a href="${esc(r.wiki.url)}" target="_blank" rel="noopener">Wikipedia ↗</a>` : ""}</p>` : ""}</div>
+
+    ${statsHtml(r)}
 
     <div class="rp-grid">
       <div class="rp-card"><div class="h">RESULTS · LAST ${r.results.length} QUARTERS</div>${qchart(r.results)}
