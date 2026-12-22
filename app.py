@@ -166,7 +166,7 @@ def rel_chart(a, b, items):
     """Two series rebased to 100 over the same days, with headline pins."""
     if a is None or b is None:
         return None
-    df = pd.concat([a, b], axis=1).ffill().dropna().iloc[-55:]
+    df = pd.concat([a, b], axis=1, sort=True).ffill().dropna().iloc[-55:]
     if len(df) < 5:
         return None
     df = df / df.iloc[0] * 100
